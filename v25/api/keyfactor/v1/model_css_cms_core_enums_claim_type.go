@@ -79,20 +79,29 @@ var AllowedCSSCMSCoreEnumsClaimTypeEnumValues = []CSSCMSCoreEnumsClaimType{
 }
 
 func (v *CSSCMSCoreEnumsClaimType) UnmarshalJSON(src []byte) error {
+	// Like SystemDayOfWeek (#185), this enum has named values, and Command's own
+	// documentation lists the names ("OAuthRole", ...) as the string form of a
+	// claim type. Try the numeric form first, then fall back to the name via
+	// Parse so a response that carries the name is not rejected outright.
 	var value int32
-	err := json.Unmarshal(src, &value)
-	if err != nil {
-		return err
-	}
-	enumTypeValue := CSSCMSCoreEnumsClaimType(value)
-	for _, existing := range AllowedCSSCMSCoreEnumsClaimTypeEnumValues {
-		if existing == enumTypeValue {
-			*v = enumTypeValue
-			return nil
+	numErr := json.Unmarshal(src, &value)
+	if numErr == nil {
+		enumTypeValue := CSSCMSCoreEnumsClaimType(value)
+		for _, existing := range AllowedCSSCMSCoreEnumsClaimTypeEnumValues {
+			if existing == enumTypeValue {
+				*v = enumTypeValue
+				return nil
+			}
 		}
+		return fmt.Errorf("%+v is not a valid CSSCMSCoreEnumsClaimType", value)
 	}
 
-	return fmt.Errorf("%+v is not a valid CSSCMSCoreEnumsClaimType", value)
+	var name string
+	if err := json.Unmarshal(src, &name); err != nil {
+		// Neither an integer nor a string: report the original numeric failure.
+		return numErr
+	}
+	return v.Parse(name)
 }
 
 // NewCSSCMSCoreEnumsClaimTypeFromValue returns a pointer to a valid CSSCMSCoreEnumsClaimType

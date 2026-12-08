@@ -69,6 +69,13 @@ These files contain the generator-output `APIClient` struct + transport. They ha
    - Reproduced by swagger: **No** (docs follow the swagger)
    - Action: **preserve** (regenerated from the patched enum file).
 
+### Enum `UnmarshalJSON` accepting symbolic names (#185): `v25/api/keyfactor/v{1,2}/model_system_day_of_week.go`, `…/model_css_cms_core_enums_claim_type.go`, `v1/model_css_cms_core_enums_key_retention_policy.go`
+
+1. **`7157aaf`** (KeyRetentionPolicy) and the `fix/day-of-week-names` change (SystemDayOfWeek, ClaimType) — the generated `UnmarshalJSON` of an integer enum only accepts a JSON number, but Command returns some of them by name (weekly schedules, seen on a CA: `"Days": ["Monday"]`; Templates: `"None"`, `"Indefinite"`), so one such value fails the whole response with `json: cannot unmarshal string into Go value of type int32`. The hand-edit tries the number first, then falls back to the name via `Parse()`. `SystemDayOfWeek.Parse` also ignores letter case.
+   - Reproduced by swagger: **No** — the swagger types these as integer enums, and has no `x-enum-varnames` for most of them (56 of the 58 v1 enums have empty `Parse()` maps and cannot be fixed this way until the names are known).
+   - Pinned by test: **Yes** — `v25/api/keyfactor/v{1,2}/model_system_day_of_week_test.go`.
+   - Action: **preserve**, until `custom-templates/go/model_enum.mustache` generates the fallback and the swagger names the values.
+
 ### `v25/api/keyfactor/v1/model_templates_template_retrieval_response.go`
 
 1. **`af6340b`** *(part of `Ab#82568`)* — adds `Manageability` field (NullableInt32) with getter/setter and ToMap entry. Reason: the field was in API responses but missing from the Go struct, so it was always deserializing as zero. **Also adds CertificateCleanupEnabled, TimeAfterExpiration, TimeAfterExpirationUnits, DeleteWithArchivedKey fields**, plus nil-pointer guards on nullable getters.
