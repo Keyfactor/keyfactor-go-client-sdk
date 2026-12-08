@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // SystemDayOfWeek the model 'SystemDayOfWeek'
@@ -64,6 +65,13 @@ func (c *SystemDayOfWeek) Parse(s string) error {
 		*c = val
 		return nil
 	}
+	// The names are a closed set, so tolerate a different letter case ("monday").
+	for name, val := range stringsToEnum {
+		if strings.EqualFold(name, s) {
+			*c = val
+			return nil
+		}
+	}
 	return errors.New(fmt.Sprintf("Could not map to enum SystemDayOfWeek. Value: %s ", s))
 }
 
@@ -79,20 +87,31 @@ var AllowedSystemDayOfWeekEnumValues = []SystemDayOfWeek{
 }
 
 func (v *SystemDayOfWeek) UnmarshalJSON(src []byte) error {
+	// Command does not serialise System.DayOfWeek consistently: weekly schedules
+	// (e.g. on a certificate authority, #185) come back with day names such as
+	// "Monday", although the schema types the enum as an integer. A numeric-only
+	// decoder fails the whole response on the first name. Try the numeric form
+	// first -- the documented one, and what this type marshals to -- then fall
+	// back to the name via Parse.
 	var value int32
-	err := json.Unmarshal(src, &value)
-	if err != nil {
-		return err
-	}
-	enumTypeValue := SystemDayOfWeek(value)
-	for _, existing := range AllowedSystemDayOfWeekEnumValues {
-		if existing == enumTypeValue {
-			*v = enumTypeValue
-			return nil
+	numErr := json.Unmarshal(src, &value)
+	if numErr == nil {
+		enumTypeValue := SystemDayOfWeek(value)
+		for _, existing := range AllowedSystemDayOfWeekEnumValues {
+			if existing == enumTypeValue {
+				*v = enumTypeValue
+				return nil
+			}
 		}
+		return fmt.Errorf("%+v is not a valid SystemDayOfWeek", value)
 	}
 
-	return fmt.Errorf("%+v is not a valid SystemDayOfWeek", value)
+	var name string
+	if err := json.Unmarshal(src, &name); err != nil {
+		// Neither an integer nor a string: report the original numeric failure.
+		return numErr
+	}
+	return v.Parse(name)
 }
 
 // NewSystemDayOfWeekFromValue returns a pointer to a valid SystemDayOfWeek
